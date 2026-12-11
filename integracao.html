@@ -1335,8 +1335,8 @@ function studentOverview(parent,items,contracts,savings,openTotal,lateTotal){
  el('p','Veja suas mensalidades e o que precisa fazer hoje.',parent,'muted');
  const totals=el('div',null,parent,'edu-totals');
  const late=el('div',null,totals,lateTotal?'edu-total edu-late':'edu-total edu-ok');el('span',lateTotal?'Valor em atraso':'Mensalidades em atraso',late);el('strong',brl(lateTotal),late);
- const open=el('div',null,totals,'edu-total');el('span','Total a pagar hoje',open);el('strong',brl(openTotal),open);
- if(savings>0){const save=el('div',null,parent,'benefit');el('strong','Você pode economizar '+brl(savings)+' pagando antecipadamente.',save);}
+ const open=el('div',null,totals,'edu-total');el('span','Total em aberto',open);el('strong',brl(openTotal),open);
+ const available=items.filter(x=>!x.report).reduce((sum,x)=>sum+Number(x.q.discount_cents||0),0);if(available>0){const save=el('div',null,parent,'benefit');el('strong','Você pode economizar '+brl(available)+' pagando antecipadamente.',save);}
  const go=(name,record)=>{const target=[...root.querySelectorAll('nav.tabs button')].find(b=>b.textContent===name);if(target){target.click();if(record){requestAnimationFrame(()=>record.scrollIntoView({block:'start',behavior:'smooth'}));}}};
  const sorted=items.slice().sort((a,b)=>Number(Boolean(a.report))-Number(Boolean(b.report))||a.row.due_date.localeCompare(b.row.due_date));
  el('h3',sorted.length?'Suas próximas ações':'Tudo em dia por aqui',parent);
