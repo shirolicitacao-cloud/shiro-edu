@@ -18,9 +18,39 @@ jobs:
         run: |
           mkdir -p dist
           cp index.html _headers dist/
-      - name: Publicar demonstracao
+      - name: Criar ou verificar projeto SHIRO EDU
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 9a23cf4ce9cfd6bc407f3f239835c96e
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          base = 'https://api.cloudflare.com/client/v4/accounts/' + os.environ['CLOUDFLARE_ACCOUNT_ID'] + '/pages/projects'
+          headers = {'Authorization': 'Bearer ' + os.environ['CLOUDFLARE_API_TOKEN'], 'Content-Type': 'application/json'}
+          def request(url, data=None):
+              req = urllib.request.Request(url, headers=headers, data=json.dumps(data).encode() if data is not None else None)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as response:
+                      return response.status, json.load(response)
+              except urllib.error.HTTPError as e:
+                  return e.code, json.load(e)
+          status, body = request(base + '/shiroedu')
+          if not body.get('success'):
+              codes = [e.get('code') for e in body.get('errors', [])]
+              if status != 404 and 8000007 not in codes:
+                  raise SystemExit('Consulta recusada: HTTP %s, codigos %s' % (status, codes))
+              status, body = request(base, {'name': 'shiroedu', 'production_branch': 'main'})
+          if not body.get('success'):
+              raise SystemExit('Criacao recusada: HTTP %s, codigos %s' % (status, [e.get('code') for e in body.get('errors', [])]))
+          project = body['result']
+          print('Projeto: ' + project['name'])
+          print('Endereco: https://' + project['subdomain'])
+          if project.get('name') != 'shiroedu' or project.get('subdomain') != 'shiroedu.pages.dev' or project.get('production_branch') != 'main':
+              raise SystemExit('Projeto, endereco ou branch divergente; publicacao interrompida.')
+          PY
+      - name: Publicar SHIRO EDU
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: 9a23cf4ce9cfd6bc407f3f239835c96e
-          command: pages deploy dist --project-name=shiroedu-demo --branch=main
+          command: pages deploy dist --project-name=shiroedu --branch=main
