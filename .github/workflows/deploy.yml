@@ -18,6 +18,31 @@ jobs:
         run: |
           mkdir -p dist
           cp index.html integracao.html _headers dist/
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          import base64, json, re
+          from io import BytesIO
+          from pathlib import Path
+          from PIL import Image
+          html = Path('index.html').read_text(encoding='utf-8')
+          match = re.search(r'<link rel="icon" href="data:image/png;base64,([A-Za-z0-9+/=]+)"', html)
+          if not match:
+              raise SystemExit('Logotipo original não localizado.')
+          logo = Image.open(BytesIO(base64.b64decode(match.group(1)))).convert('RGB')
+          for size, name in [(180, 'apple-touch-icon.png'), (192, 'icon-192.png'), (512, 'icon-512.png')]:
+              logo.resize((size,size), Image.Resampling.LANCZOS).save(Path('dist') / name)
+          manifest = {
+              'id': '/', 'name': 'SHIRO EDU', 'short_name': 'SHIRO EDU',
+              'lang': 'pt-BR', 'start_url': '/', 'scope': '/',
+              'display': 'standalone', 'background_color': '#ffffff',
+              'theme_color': '#0c294e',
+              'icons': [
+                  {'src':'/icon-192.png','sizes':'192x192','type':'image/png','purpose':'any'},
+                  {'src':'/icon-512.png','sizes':'512x512','type':'image/png','purpose':'any'}
+              ]
+          }
+          Path('dist/manifest.webmanifest').write_text(json.dumps(manifest, ensure_ascii=False), encoding='utf-8')
+          PY
       - name: Criar ou verificar projeto SHIRO EDU
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
