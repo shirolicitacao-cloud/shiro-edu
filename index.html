@@ -1497,8 +1497,8 @@ async function changeLocalPassword(f){
  if(!await verifyLocalPassword(a,old))return fail('Senha atual incorreta.');
  const hash=await digest(n);
  if(a.email!==mail||a.role!==role||!db.accounts.includes(a))return fail('Sessão alterada. Entre novamente.');
- const previous=a.hash;a.hash=hash;
- try{localStorage.setItem('shiro_demo_v15',JSON.stringify(db))}catch{if(previous===undefined)delete a.hash;else a.hash=previous;return fail('Não foi possível salvar neste navegador. Sua senha não foi alterada.');}
+ const previous=a.hash,previousIdentity=a.sessionIdentity23;a.hash=hash;delete a.sessionIdentity23;
+ try{localStorage.setItem('shiro_demo_v15',JSON.stringify(db))}catch{if(previous===undefined)delete a.hash;else a.hash=previous;if(previousIdentity!==undefined)a.sessionIdentity23=previousIdentity;return fail('Não foi possível salvar neste navegador. Sua senha não foi alterada.');}
  const route=role==='student'?'loginaluno':'loginorg';role='';mail='';org=0;f.reset();alert('Senha alterada neste navegador. Entre novamente com a nova senha.');go(route);
  }catch{return fail('Não foi possível alterar a senha. Tente novamente.')}finally{b.disabled=false;}
 }
@@ -1656,4 +1656,20 @@ const studentHomeBefore22=studentHome;studentHome=function(){return studentSavin
 const orgHomeBefore22=orgHome;orgHome=function(){return orgSavings22()+orgHomeBefore22()};
 const goBefore22=go;go=function(p){if(p==='licenca'&&role==='org'&&current()&&staffAllowed('licenca')){page=p;setHeader();main.className='';main.innerHTML=bottom(p)+financialSummary22('license')+licenseView20()+(!current().blocked?btn('Inserir código de indicação','referrals'):'');window.scrollTo(0,0);return}return goBefore22(p)};
 
-go('home');</script></body></html>
+
+/* Retomada da sessão local na mesma aba; não substitui autenticação no servidor. */
+const SESSION23='shiro_edu_tab_session23';
+const sessionRoutes23={org:['org','alunos','cobrancas','licenca','agenda','orgmore','relatorios','settings','turmas','expenses','waiting','importstudents','staff','activities','evaluations','materials','referrals','orgrequests','directory','satisfaction','profile','ticket'],student:['aluno','studentpay','studentaulas','studentreceipts','studentmore','avisos','studentactivities','studentprogress','studentcontracts','studentcards','studentrequests','directory','satisfaction','profile','ticket'],admin:['admin','adminops','admintickets','adminaudit','adminrecords','adminref','readiness','profile']};
+let activeSession23=null,sessionTimer23=null;
+function readSession23(){try{return JSON.parse(sessionStorage.getItem(SESSION23)||'null')}catch{return null}}
+function clearSession23(){activeSession23=null;if(sessionTimer23!==null){clearTimeout(sessionTimer23);sessionTimer23=null}try{sessionStorage.removeItem(SESSION23)}catch{}}
+function accountSession23(ref){if(!ref||!sessionRoutes23[ref.role])return null;let a=db.accounts.find(a=>a.email===ref.email&&a.login===ref.login&&a.role===ref.role&&(a.org||0)===ref.org&&a.sessionIdentity23===ref.identity);if(!a)return null;if(a.role==='org'){let o=db.orgs.find(o=>o.id===a.org);if(!o||o.deletedAt19||db.staff.some(s=>s.org===a.org&&s.email===a.email&&s.disabled))return null}return a}
+function startSession23(){let a=db.accounts.find(a=>a.email===mail&&a.role===role&&(a.org||0)===(org||0));if(!a||!sessionRoutes23[role])return null;if(!a.sessionIdentity23){if(!globalThis.crypto?.randomUUID)return null;a.sessionIdentity23=crypto.randomUUID();save()}return {role:a.role,email:a.email,login:a.login,org:a.org||0,identity:a.sessionIdentity23,expires:Date.now()+(a.role==='admin'?60:480)*60000}}
+function defaultSessionPage23(){return role==='admin'?'admin':role==='org'?(current()?.blocked?'licenca':'org'):'aluno'}
+function routeSession23(p){return sessionRoutes23[role]?.includes(p)?p:defaultSessionPage23()}
+function armSession23(){if(sessionTimer23!==null)clearTimeout(sessionTimer23);if(activeSession23)sessionTimer23=setTimeout(()=>{if(activeSession23&&activeSession23.expires<=Date.now()){clearSession23();role='';mail='';org=0;go('home')}},Math.max(0,activeSession23.expires-Date.now()))}
+function persistSession23(){if(!role){clearSession23();return}if(!activeSession23||!accountSession23(activeSession23))activeSession23=startSession23();if(!activeSession23)return;activeSession23.page=routeSession23(page);try{sessionStorage.setItem(SESSION23,JSON.stringify(activeSession23))}catch{}armSession23()}
+function restoreSession23(){let r=readSession23();if(!r||!Number.isFinite(r.expires)||r.expires<=Date.now()||!accountSession23(r)){clearSession23();return false}activeSession23=r;role=r.role;mail=r.email;org=r.org;go(role==='org'&&current()?.blocked?'licenca':routeSession23(r.page));return true}
+const goBefore23=go;go=function(p){if(p==='home'||!role){clearSession23()}else if(activeSession23&&(activeSession23.expires<=Date.now()||!accountSession23(activeSession23))){clearSession23();role='';mail='';org=0;return goBefore23('home')}let result=goBefore23(p);persistSession23();return result};
+if(!restoreSession23())go('home');
+</script></body></html>
