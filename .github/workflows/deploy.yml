@@ -1,0 +1,26 @@
+name: Publicar SHIRO EDU no Cloudflare
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: shiro-edu-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar arquivos estaticos
+        run: |
+          mkdir -p dist
+          cp index.html _headers dist/
+      - name: Publicar demonstracao
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: 9a23cf4ce9cfd6bc407f3f239835c96e
+          command: pages deploy dist --project-name=shiroedu-demo --branch=main
