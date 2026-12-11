@@ -17,7 +17,7 @@ jobs:
       - name: Preparar arquivos estaticos
         run: |
           mkdir -p dist
-          cp index.html _headers dist/
+          cp index.html integracao.html _headers dist/
       - name: Criar ou verificar projeto SHIRO EDU
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
