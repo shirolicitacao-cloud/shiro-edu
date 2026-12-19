@@ -1507,6 +1507,27 @@ async function eduPublicCard(token){
  el('small','Conferência em tempo real. Dados de nascimento e imagem do aluno não são exibidos nesta página pública.',area);
  notify('Verificação concluída. Situação: '+result.status+'.');
 }
+async function eduPrepareStudentPhoto(file){
+ const okType=/^image\//i.test(file.type||'')||/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name||'');
+ if(!okType)throw Error('Escolha uma foto da galeria ou da câmera.');
+ if(file.size>20*1024*1024||file.size<1)throw Error('Selecione uma foto de até 20 MB.');
+ const url=URL.createObjectURL(file),img=new Image();
+ try{
+  img.src=url;
+  await img.decode();
+  if(!img.naturalWidth||!img.naturalHeight)throw Error('A imagem está vazia.');
+  const scale=Math.min(1,1024/Math.max(img.naturalWidth,img.naturalHeight));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  const ctx=canvas.getContext('2d');if(!ctx)throw Error('Não foi possível preparar a imagem.');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  const jpg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.82));
+  if(!jpg||jpg.size>3145728)throw Error('A imagem ficou muito grande.');
+  return jpg;
+ }catch(e){throw Error('Não foi possível preparar a foto. Se estiver em HEIC, selecione outra imagem ou salve como JPG. '+String(e.message||''))}
+ finally{URL.revokeObjectURL(url)}
+}
+
 async function eduStudentProfile(profile,requests,details){
  const area=box('Meu perfil de aluno');
  el('p','Cadastre a foto e os dados escolares aqui. Eles serão usados automaticamente na carteirinha digital.',area);
@@ -1520,16 +1541,15 @@ async function eduStudentProfile(profile,requests,details){
   const d=details.find(x=>samePupilRequests.some(z=>z.id===x.request_id)&&Boolean(x.photo_path||x.birth_date||x.grade))||{},b=el('div',null,area,'record');
   el('h3',r.pupil_name,b);
   const preview=el('div',null,b,'edu-profile-preview');eduStudentPhoto(preview,d.photo_path,'Foto de '+r.pupil_name);
-  const info=el('div',null,preview);el('b','Foto do perfil',info);el('small','Aparece na carteirinha deste aluno. Tamanho máximo: 3 MB.',info);
+  const info=el('div',null,preview);el('b','Foto do perfil',info);el('small','Aparece em todas as carteirinhas deste aluno. A foto é otimizada automaticamente.',info);
   const f=form(b,'Salvar perfil do aluno',async v=>{
    if(v.birth_date && (v.birth_date>'2099-12-31'||v.birth_date>dayBR()))throw Error('Data de nascimento inválida');
    const file=v.photo;
    let photoPath=d.photo_path||null;
    if(file&&file.name){
-    if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Use foto JPG, PNG ou WEBP');
-    if(file.size>3145728||file.size<1)throw Error('A foto deve ter até 3 MB');
+    const optimized=await eduPrepareStudentPhoto(file);
     photoPath=profile.user_id+'/'+r.id+'/foto';
-    const uploaded=await client.storage.from('edu-student-photos').upload(photoPath,file,{contentType:file.type,upsert:true,cacheControl:'300'});
+    const uploaded=await client.storage.from('edu-student-photos').upload(photoPath,optimized,{contentType:'image/jpeg',upsert:true,cacheControl:'300'});
     unwrap(uploaded);
    }
    unwrap(await client.from('edu_student_details').upsert(samePupilRequests.map(x=>({request_id:x.id,birth_date:v.birth_date||null,grade:(v.grade||'').trim(),photo_path:photoPath,updated_at:new Date().toISOString()})),{onConflict:'request_id'}));
@@ -1537,7 +1557,7 @@ async function eduStudentProfile(profile,requests,details){
   });
   f.add('Data de nascimento','birth_date','date',d.birth_date||'',{max:dayBR()});
   f.add('Ano de escolaridade (ex.: 6º ano)','grade','text',d.grade||'',{maxLength:80,placeholder:'Ex.: 6º ano ou 1º ano do Ensino Médio'});
-  const photo=f.add('Foto do aluno','photo','file','',{accept:'image/jpeg,image/png,image/webp'});
+  const photo=f.add('Foto do aluno','photo','file','',{accept:'image/*'});
   photo.removeAttribute('value');
   photo.addEventListener('change',()=>{
    const file=photo.files?.[0];if(!file)return;
