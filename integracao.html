@@ -1498,10 +1498,10 @@ async function eduPublicCard(token){
  root.replaceChildren();
  const area=box('Verificação da carteirinha SHIRO EDU');area.classList.add('edu-card-verify');
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(token)){
-  el('p','Código inválido. Não foi possível verificar a carteirinha.',area,'notice');return;
+  el('p','Código inválido. Não foi possível verificar a carteirinha.',area,'notice');notify('Verificação concluída: código inválido.');return;
  }
  const result=await rpc('edu_verify_student_card',{p_token:token});
- if(!result?.found){el('p','Carteirinha não encontrada. Confira o QR Code.',area,'notice');return}
+ if(!result?.found){el('p','Carteirinha não encontrada. Confira o QR Code.',area,'notice');notify('Verificação concluída: carteirinha não encontrada.');return}
  const status=el('strong',result.status,area,'edu-card-status'+(result.status==='Válida'?' is-valid':' is-invalid'));
  for(const [label,value] of [['Aluno',result.student_name],['Instituição',result.institution_name],['Curso',result.course_name],['Ano letivo',result.school_year],['Início',friendlyDate(result.valid_from)],['Validade',friendlyDate(result.valid_until)]]){const p=el('p',null,area);el('b',label+': ',p);el('span',String(value||'—'),p);}
  el('small','Conferência em tempo real. Dados de nascimento e imagem do aluno não são exibidos nesta página pública.',area);
